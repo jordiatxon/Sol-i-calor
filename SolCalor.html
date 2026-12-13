@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutor Socràtic - Inclinació dels Raigs Solars</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        /* Marc exterior d'1px gris clar al voltant de tota la pantalla */
+        #app-wrapper {
+            width: 100vw;
+            height: 100vh;
+            border: 1px solid #d1d5db;
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 768px) {
+            #app-wrapper {
+                flex-direction: row;
+            }
+        }
+        /* Divisió vertical de color blau entre l'àrea experimental (2/3) i el xat (1/3) */
+        #experiment-pane {
+            width: 100%;
+            height: 52%;
+            border-bottom: 2px solid #2563eb;
+            position: relative;
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+        }
+        #chat-pane {
+            width: 100%;
+            height: 48%;
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 768px) {
+            #experiment-pane {
+                width: 66.666667%;
+                height: 100%;
+                border-bottom: none;
+                border-right: 2px solid #2563eb;
+            }
+            #chat-pane {
+                width: 33.333333%;
+                height: 100%;
+            }
+        }
+        #solar-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            cursor: grab;
+        }
+        #solar-canvas:active {
+            cursor: grabbing;
+        }
+        /* Barra de desplaçament discreta per al xat */
+        #chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-messages::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        #chat-messages::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        @keyframes pulse-mic {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.06); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .mic-recording {
+            animation: pulse-mic 1.4s infinite;
+            background-color: #ef4444 !important;
+            color: #ffffff !important;
+            border-color: #ef4444 !important;
+        }
+        /* Animació suau per al botó Play al centre del Sol de la portada */
+        @keyframes sun-play-pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.08); }
+        }
+        #cover-play-btn {
+            position: absolute;
+            top: 46.5%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation: sun-play-pulse 2.2s ease-in-out infinite;
+        }
+        #cover-play-btn:hover {
+            animation-play-state: paused;
+            transform: translate(-50%, -50%) scale(1.14);
+        }
+        #cover-play-btn:active {
+            transform: translate(-50%, -50%) scale(0.96);
+        }
+    </style>
+</head>
+<body>
+    <!-- PANTALLA DE PORTADA INICIAL AMB SolPortada.jpeg -->
+    <div id="cover-screen" class="fixed inset-0 z-50 bg-slate-900/85 backdrop-blur-xs p-4 sm:p-8 flex items-center justify-center overflow-hidden transition-opacity duration-700">
+        <div id="cover-frame" class="relative w-full max-w-4xl max-h-[88vh] aspect-[16/10] rounded-2xl overflow-hidden shadow-2xl border-4 border-white/90 bg-sky-200 flex items-center justify-center">
+            <!-- Imatge principal SolPortada.jpeg des de GitHub -->
+            <img
+                id="cover-image"
+                src="https://raw.githubusercontent.com/jordiatxon/Sol-i-calor/main/SolPortada.jpeg"
+                alt="El Sol i la Calor - Portada"
+                class="w-full h-full object-contain select-none"
+                onerror="if(!this.dataset.triedFallback){this.dataset.triedFallback='1';this.src='SolPortada.jpeg';}else{this.style.display='none';document.getElementById('cover-fallback-svg').classList.remove('hidden');}"
+            />
+
+            <!-- Il·lustració vectoritzada de reserva si SolPortada.jpeg no es carrega -->
+            <svg id="cover-fallback-svg" class="hidden w-full h-full" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="skyCoverGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#5bb5e8"/>
+                        <stop offset="65%" stop-color="#9ad4f5"/>
+                        <stop offset="100%" stop-color="#d8effc"/>
+                    </linearGradient>
+                    <radialGradient id="sunHaloGrad" cx="50%" cy="46.5%" r="28%">
+                        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/>
+                        <stop offset="45%" stop-color="#fde047" stop-opacity="0.35"/>
+                        <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="sunCoreGrad" cx="42%" cy="38%" r="60%">
+                        <stop offset="0%" stop-color="#fef9c3"/>
+                        <stop offset="65%" stop-color="#facc15"/>
+                        <stop offset="100%" stop-color="#f59e0b"/>
+                    </radialGradient>
+                </defs>
+                <rect width="1600" height="1000" fill="url(#skyCoverGrad)"/>
+                <circle cx="800" cy="465" r="380" fill="url(#sunHaloGrad)"/>
+                <!-- Títol superior -->
+                <text x="800" y="162" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="94" letter-spacing="4" fill="#f7b93e" stroke="#1e293b" stroke-width="5" paint-order="stroke">EL SOL I LA CALOR</text>
+                <!-- Núvols -->
+                <path d="M95 405 Q95 365 135 365 Q150 320 198 328 Q235 315 260 350 Q315 352 325 395 Q365 405 355 432 Q345 448 115 445 Q85 442 95 405 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+                <path d="M1260 545 Q1265 495 1320 495 Q1345 440 1410 448 Q1465 435 1495 480 Q1560 485 1570 535 Q1600 550 1590 585 L1250 585 Q1235 565 1260 545 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+                <!-- Raigs ondulats del Sol -->
+                <g transform="translate(800, 465)" stroke="#b45309" stroke-width="3" fill="#facc15">
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(0)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(22.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(45)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(67.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(90)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(112.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(135)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(157.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(180)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(202.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(225)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(247.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(270)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(292.5)"/>
+                    <path d="M0,-125 Q-14,-175 0,-230 Q14,-175 0,-125 Z" transform="rotate(315)"/>
+                    <path d="M0,-125 Q-12,-165 0,-205 Q12,-165 0,-125 Z" transform="rotate(337.5)"/>
+                </g>
+                <!-- Disc solar central -->
+                <circle cx="800" cy="465" r="112" fill="url(#sunCoreGrad)" stroke="#b45309" stroke-width="5"/>
+                <!-- Turons i paisatge -->
+                <path d="M0 760 Q320 710 680 755 Q1120 715 1600 750 L1600 1000 L0 1000 Z" fill="#a3c47c" stroke="#1e293b" stroke-width="2.5"/>
+                <path d="M0 805 Q450 750 850 795 Q1250 760 1600 810 L1600 1000 L0 1000 Z" fill="#8cb369" stroke="#1e293b" stroke-width="2.5"/>
+                <!-- Camí de terra -->
+                <path d="M235 1000 Q460 885 795 795 L845 795 Q640 895 545 1000 Z" fill="#e6ccb2" stroke="#1e293b" stroke-width="2.5"/>
+                <!-- Masia dreta -->
+                <g transform="translate(1240, 680)" stroke="#1e293b" stroke-width="3">
+                    <rect x="0" y="55" width="165" height="115" fill="#f8fafc"/>
+                    <polygon points="-12,55 82,0 177,55" fill="#d97742"/>
+                    <rect x="165" y="95" width="75" height="75" fill="#f8fafc"/>
+                    <polygon points="160,95 205,65 250,95" fill="#d97742"/>
+                    <rect x="68" y="115" width="28" height="55" fill="#92400e"/>
+                    <rect x="24" y="75" width="24" height="28" fill="#64748b"/>
+                    <rect x="115" y="75" width="24" height="28" fill="#64748b"/>
+                </g>
+                <!-- Granja esquerra -->
+                <g transform="translate(275, 745)" stroke="#1e293b" stroke-width="2.5">
+                    <rect x="0" y="35" width="115" height="75" fill="#f1f5f9"/>
+                    <polygon points="-10,35 58,0 125,35" fill="#c26d3a"/>
+                    <rect x="45" y="72" width="20" height="38" fill="#78350f"/>
+                </g>
+                <!-- Arbre gran esquerra -->
+                <g transform="translate(160, 635)" stroke="#1e293b" stroke-width="3">
+                    <rect x="-12" y="95" width="24" height="125" fill="#78350f"/>
+                    <circle cx="0" cy="60" r="88" fill="#5c8d3e"/>
+                    <circle cx="-48" cy="82" r="56" fill="#6ea14c"/>
+                    <circle cx="52" cy="78" r="58" fill="#4e7a34"/>
+                </g>
+            </svg>
+
+            <!-- Botó Play situat just al centre del Sol -->
+            <button
+                id="cover-play-btn"
+                type="button"
+                aria-label="Començar l'activitat"
+                title="Clica per començar"
+                class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-500/95 hover:bg-amber-600 text-white border-4 border-white shadow-[0_10px_28px_rgba(180,83,9,0.55)] flex items-center justify-center cursor-pointer transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-yellow-200"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 sm:w-10 sm:h-10 ml-1 fill-current" viewBox="0 0 24 24">
+                    <polygon points="6 4 20 12 6 20 6 4"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <div id="app-wrapper">
+        <!-- PART ESQUERRA (2/3): Àrea d'experimentació interactiva -->
+        <section id="experiment-pane" aria-label="Àrea d'experimentació solar">
+            <canvas id="solar-canvas"></canvas>
+        </section>
+
+        <!-- PART DRETA (1/3): Xat amb el tutor socràtic -->
+        <aside id="chat-pane" aria-label="Xat amb el tutor socràtic">
+            <!-- Indicador superior de connexió amb la IA -->
+            <div class="px-3 py-1.5 border-b border-gray-100 bg-slate-50/70 flex items-center justify-end text-[11px] text-slate-500">
+                <div id="ai-status-badge" class="flex items-center gap-1.5 font-medium text-slate-600" title="Estat de connexió amb Gemini AI">
+                    <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="ai-status-text">Comprovant Gemini...</span>
+                </div>
+            </div>
+
+            <!-- Historial de missatges -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-white"></div>
+
+            <!-- Àrea inferior d'entrada de text i micròfon -->
+            <div class="p-3 border-t border-gray-200 bg-white">
+                <div id="voice-status" class="hidden text-xs text-red-600 font-medium mb-1.5 px-2 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
+                    <span>Escoltant... parla ara en català</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        id="mic-btn"
+                        type="button"
+                        title="Activar micròfon (veu a text)"
+                        aria-label="Activar micròfon"
+                        class="p-2.5 rounded-xl border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-700 transition flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                            <line x1="12" x2="12" y1="19" y2="22"/>
+                        </svg>
+                    </button>
+
+                    <input
+                        id="chat-input"
+                        type="text"
+                        autocomplete="off"
+                        placeholder="Escriu la teva resposta i prem Enter..."
+                        aria-label="Resposta de l'alumne"
+                        class="flex-1 rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition"
+                    />
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. ESTAT DE LA SIMULACIÓ SOLAR I DEL PROCÉS D'AVALUACIÓ SOCRÀTICA
+        // =========================================================================
+        const canvas = document.getElementById('solar-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Angle del sol en radians: 0 = Est (dreta), PI/2 = Migdia (dalt), PI = Oest (esquerra)
+        // Iniciem a ~148° (mig matí/tarda cap a l'Oest)
+        let sunAngle = (148 * Math.PI) / 180;
+        let isDraggingSun = false;
+        let isHoveringSun = false;
+        let isHoveringHeat = false;
+
+        // Estat de la zona vermella de calor (a Sol2)
+        let heatPacket = {
+            dropped: false,     // false = a dalt del raig; true = ha baixat i omple la zona il·luminada
+            animating: false,
+            progress: 0,        // 0 -> 1
+            hitPolygon: null
+        };
+
+        // Animació de transició visual de Sol1a -> Sol2
+        let stageTransition = {
+            active: false,
+            progress: 0,
+            startTime: 0,
+            duration: 1150
+        };
+
+        // Estat observable actual per informar al tutor socràtic
+        const simulationState = {
+            stage: 'Sol1a (Inclinació i zona il·luminada)',
+            angleDeg: 32,
+            timeLabel: 'Tarda',
+            illuminatedWidthRatio: 1.89,
+            illuminatedUnits: 13,
+            concentrationPercent: 53,
+            heatDropped: false,
+            userHasMovedSun: false
+        };
+
+        // Estat de l'avaluació socràtica
+        const evaluationState = {
+            currentStep: 'P1',
+            p1FailedAttempts: 0,
+            p1Passed: false,
+            p2Passed: false,
+            p3Passed: false
+        };
+
+        // Historial complet de la conversa
+        const conversationHistory = [];
+
+        const P1_INITIAL_TEXT = "Tant si és hivern o estiu, al migdia fa més calor que al matí o a la tarda. Es un fet que cada dia experimentem. Com expliques aquest fet? És a dir, per què passa?\nJuga amb un raig de sol i observa la zona que il·lumina. Descriu amb una frase senzilla què observes.";
+        const P1_SUCCESS_REPLY = "Entesos, recorda que *al migdia el sol il·lumina menys superfície que al matí o a la tarda.*";
+        const P2_QUESTION_TEXT = "Juga una estona amb el simulador. La franja vermella representa la quantitat de calor que transporta el raig de sol. Descarrega-la en diversos moments del dia.\n\nEls raigs del sol transporten llum i calor. Sigui l’hora que sigui, la calor que transporta un raig de llum sempre és la mateixa? Sí? no?";
+        const P2_SUCCESS_REPLY = "Entesos, recorda que *Els raigs de sol, sigui l’hora que sigui, transporten la mateixa quantitat de calor.*";
+        const P3_QUESTION_TEXT = "Ara ja estàs en condicions d’explicar per què al migdia fa més calor que al matí o a la tarda.";
+
+        // =========================================================================
+        // 2. REDIMENSIÓ RESPONSIVA I CÀLCULS FÍSICS DEL CANVAS
+        // =========================================================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawScene();
+        }
+
+        function updateSimulationMetrics() {
+            const altitudeRad = Math.min(sunAngle, Math.PI - sunAngle);
+            const altitudeDeg = Math.round((altitudeRad * 180) / Math.PI);
+            const sinVal = Math.max(0.24, Math.sin(sunAngle));
+            const widthRatio = +(1 / sinVal).toFixed(2);
+            const concentration = Math.round(sinVal * 100);
+            const illuminatedUnits = Math.max(7, Math.round(7 / sinVal));
+
+            let moment = 'Migdia';
+            if (sunAngle > (110 * Math.PI) / 180) {
+                moment = 'Tarda (cap a la posta de sol)';
+            } else if (sunAngle < (70 * Math.PI) / 180) {
+                moment = 'Matí (sortida del sol)';
+            }
+
+            simulationState.angleDeg = altitudeDeg;
+            simulationState.timeLabel = moment;
+            simulationState.illuminatedWidthRatio = widthRatio;
+            simulationState.illuminatedUnits = illuminatedUnits;
+            simulationState.concentrationPercent = concentration;
+            simulationState.heatDropped = heatPacket.dropped;
+        }
+
+        // =========================================================================
+        // 3. DIBUIX DE LES SIMULACIONS (Sol1a i Sol2)
+        // =========================================================================
+        function drawThermometer(w, centerX, groundY, arcRadius, concentrationRatio) {
+            const thermX = 28;
+            const thermTopY = 24;
+            const tubeHeight = Math.max(75, Math.min(125, groundY * 0.28));
+            const thermBottomY = thermTopY + tubeHeight;
+            const tubeWidth = 10;
+            const bulbRadius = 11;
+
+            ctx.save();
+
+            // Contorn exterior del termòmetre (sense números)
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+
+            // Tub arrodonit superior
+            ctx.beginPath();
+            ctx.roundRect(thermX - tubeWidth / 2, thermTopY, tubeWidth, tubeHeight + 4, tubeWidth / 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Bulb inferior
+            ctx.beginPath();
+            ctx.arc(thermX, thermBottomY + 6, bulbRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Marques visuals simples sense números
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.2;
+            for (let i = 1; i <= 4; i++) {
+                const tickY = thermTopY + (tubeHeight * i) / 5;
+                ctx.beginPath();
+                ctx.moveTo(thermX + tubeWidth / 2 + 2, tickY);
+                ctx.lineTo(thermX + tubeWidth / 2 + 6, tickY);
+                ctx.stroke();
+            }
+
+            // Nivell vermell de temperatura segons la concentració (0.24 -> 1.0)
+            const normLevel = Math.max(0.15, Math.min(0.95, (concentrationRatio - 0.2) / 0.8));
+            const fillHeight = tubeHeight * normLevel;
+            const fillTopY = thermBottomY - fillHeight;
+
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(thermX - (tubeWidth - 4) / 2, fillTopY, tubeWidth - 4, fillHeight + 6);
+
+            ctx.beginPath();
+            ctx.arc(thermX, thermBottomY + 6, bulbRadius - 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function getSceneGeometry() {
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            const groundY = h - Math.max(54, h * 0.13);
+            const centerX = w * 0.5;
+            const sunRadius = Math.max(20, Math.min(w, h) * 0.042);
+
+            const maxRadiusX = w * 0.41;
+            const maxRadiusY = Math.max(80, groundY - (sunRadius * 2 + 68));
+            const arcRadius = Math.max(75, Math.min(maxRadiusX, maxRadiusY));
+
+            const sunOrbitRadius = arcRadius + sunRadius + 50;
+            const sunX = centerX + sunOrbitRadius * Math.cos(sunAngle);
+            const sunY = groundY - sunOrbitRadius * Math.sin(sunAngle);
+
+            const arcPointX = centerX + arcRadius * Math.cos(sunAngle);
+            const arcPointY = groundY - arcRadius * Math.sin(sunAngle);
+
+            const dx = Math.cos(sunAngle);
+            const dy = -Math.sin(sunAngle);
+            const perpX = -dy;
+            const perpY = dx;
+
+            const halfBeam = sunRadius * 0.85;
+            const tGround = (groundY - sunY) / (-dy);
+            const hitCenterX = sunX + (-dx) * tGround;
+            const groundHalfSpan = halfBeam / Math.max(0.24, Math.sin(sunAngle));
+
+            return {
+                w, h, groundY, centerX, sunRadius, arcRadius,
+                sunX, sunY, arcPointX, arcPointY,
+                dx, dy, perpX, perpY, halfBeam, hitCenterX, groundHalfSpan
+            };
+        }
+
+        function drawSunAndArrows(x, y, radius, angle) {
+            ctx.save();
+
+            const glowGrad = ctx.createRadialGradient(x, y, radius * 0.5, x, y, radius * 2.1);
+            glowGrad.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+            glowGrad.addColorStop(0.6, 'rgba(253, 224, 71, 0.2)');
+            glowGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            const sunGrad = ctx.createRadialGradient(
+                x - radius * 0.28, y - radius * 0.28, radius * 0.15,
+                x, y, radius
+            );
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(0.55, '#facc15');
+            sunGrad.addColorStop(1, '#f59e0b');
+
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = isDraggingSun || isHoveringSun ? 2.5 : 1.5;
+            ctx.strokeStyle = isDraggingSun || isHoveringSun ? '#d97706' : '#eab308';
+            ctx.stroke();
+
+            const arrowOffset = radius + 12;
+            const tangentAngle = angle - Math.PI / 2;
+            const arrowDist = 14;
+
+            [-1, 1].forEach(dir => {
+                const baseAngle = tangentAngle + (dir === 1 ? 0 : Math.PI);
+                const ax = x + Math.cos(baseAngle) * arrowOffset;
+                const ay = y - Math.sin(baseAngle) * arrowOffset;
+                const tipX = ax + Math.cos(baseAngle) * arrowDist;
+                const tipY = ay - Math.sin(baseAngle) * arrowDist;
+
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(tipX, tipY);
+                ctx.stroke();
+
+                const headLen = 5.5;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(
+                    tipX - headLen * Math.cos(baseAngle - Math.PI / 6),
+                    tipY + headLen * Math.sin(baseAngle - Math.PI / 6)
+                );
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(
+                    tipX - headLen * Math.cos(baseAngle + Math.PI / 6),
+                    tipY + headLen * Math.sin(baseAngle + Math.PI / 6)
+                );
+                ctx.stroke();
+            });
+
+            ctx.restore();
+        }
+
+        function drawTree(x, groundY, scale, isPine) {
+            ctx.save();
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(x - 3 * scale, groundY - 22 * scale, 6 * scale, 22 * scale);
+
+            if (isPine) {
+                ctx.fillStyle = '#4d7c0f';
+                ctx.beginPath();
+                ctx.moveTo(x, groundY - 58 * scale);
+                ctx.lineTo(x - 16 * scale, groundY - 20 * scale);
+                ctx.lineTo(x + 16 * scale, groundY - 20 * scale);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.fillStyle = '#65a30d';
+                ctx.beginPath();
+                ctx.arc(x, groundY - 34 * scale, 15 * scale, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#84cc16';
+                ctx.beginPath();
+                ctx.arc(x - 4 * scale, groundY - 38 * scale, 10 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawHouse(x, groundY, scale) {
+            ctx.save();
+            const w = 36 * scale;
+            const h = 26 * scale;
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(x - w / 2, groundY - h, w, h);
+            ctx.strokeRect(x - w / 2, groundY - h, w, h);
+
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(x - w / 2 - 4 * scale, groundY - h);
+            ctx.lineTo(x, groundY - h - 18 * scale);
+            ctx.lineTo(x + w / 2 + 4 * scale, groundY - h);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(x - 4 * scale, groundY - 14 * scale, 8 * scale, 14 * scale);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(x + 7 * scale, groundY - 18 * scale, 7 * scale, 7 * scale);
+            ctx.restore();
+        }
+
+        function drawSceneSol1a(geo) {
+            const { w, h, groundY, centerX, sunRadius, arcRadius, sunX, sunY, perpX, perpY, halfBeam, hitCenterX, groundHalfSpan } = geo;
+
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGrad.addColorStop(0, '#e0f2fe');
+            skyGrad.addColorStop(0.55, '#f8fafc');
+            skyGrad.addColorStop(1, '#fef9c3');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, groundY);
+
+            const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, arcRadius * 1.4);
+            sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.45)');
+            sunGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.fillRect(0, 0, w, groundY);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.setLineDash([7, 7]);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.arc(centerX, groundY, arcRadius, Math.PI, 0, false);
+            ctx.stroke();
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Migdia', centerX, groundY - arcRadius + 22);
+            ctx.restore();
+
+            ctx.save();
+            const beamGrad = ctx.createLinearGradient(sunX, sunY, hitCenterX, groundY);
+            beamGrad.addColorStop(0, 'rgba(250, 204, 21, 0.72)');
+            beamGrad.addColorStop(0.7, 'rgba(253, 224, 71, 0.48)');
+            beamGrad.addColorStop(1, 'rgba(250, 204, 21, 0.62)');
+
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(sunX - perpX * halfBeam, sunY - perpY * halfBeam);
+            ctx.lineTo(sunX + perpX * halfBeam, sunY + perpY * halfBeam);
+            ctx.lineTo(hitCenterX + groundHalfSpan, groundY);
+            ctx.lineTo(hitCenterX - groundHalfSpan, groundY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#84cc16';
+            ctx.fillRect(0, groundY - 4, w, 6);
+
+            const scale = Math.max(0.7, Math.min(1.15, w / 820));
+            drawTree(centerX - arcRadius * 0.78, groundY - 2, scale, false);
+            drawTree(centerX - arcRadius * 0.68, groundY - 2, scale * 1.15, false);
+            drawHouse(centerX + arcRadius * 0.62, groundY - 2, scale);
+            drawTree(centerX + arcRadius * 0.78, groundY - 2, scale * 1.1, true);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, groundY + 2, w, h - groundY);
+
+            ctx.save();
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(hitCenterX - groundHalfSpan, groundY);
+            ctx.lineTo(hitCenterX + groundHalfSpan, groundY);
+            ctx.stroke();
+
+            const spotGlow = ctx.createRadialGradient(
+                hitCenterX, groundY, 4,
+                hitCenterX, groundY, groundHalfSpan * 1.25
+            );
+            spotGlow.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+            spotGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = spotGlow;
+            ctx.fillRect(hitCenterX - groundHalfSpan * 1.3, groundY - 18, groundHalfSpan * 2.6, 26);
+            ctx.restore();
+
+            drawSunAndArrows(sunX, sunY, sunRadius, sunAngle);
+
+            ctx.save();
+            ctx.fillStyle = '#64748b';
+            ctx.font = '700 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Oest', centerX - arcRadius, groundY + 24);
+            ctx.fillText('Zona il·luminada', hitCenterX, groundY + 24);
+            ctx.fillText('Est', centerX + arcRadius, groundY + 24);
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 12.5px Inter, sans-serif';
+            ctx.fillText('Posta de sol', centerX - arcRadius, groundY + 42);
+            ctx.fillText('Sortida del sol', centerX + arcRadius, groundY + 42);
+            ctx.restore();
+
+            // Termòmetre fora de l'arc a la primera simulació
+            const sinA = Math.max(0.24, Math.sin(sunAngle));
+            drawThermometer(w, centerX, groundY, arcRadius, sinA);
+        }
+
+        // =========================================================================
+        // 4. DIBUIX DE LA SIMULACIÓ 2 (Sol2 amb bloc vermell interactiu)
+        // =========================================================================
+        function drawSceneSol2(geo) {
+            const { w, h, groundY, centerX, dx, dy, perpX, perpY } = geo;
+
+            // 1. Fons blanc net
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            // Text d'instrucció superior
+            ctx.save();
+            ctx.fillStyle = '#1e293b';
+            ctx.font = '600 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Clic a la calor del raig per descarregar-la.', centerX, 24);
+            ctx.restore();
+
+            // 2. Geometria de l'arc
+            const maxArcR = Math.min(w * 0.41, groundY - 46);
+            const r2 = Math.max(85, maxArcR);
+            const greenX = centerX + r2 * Math.cos(sunAngle);
+            const greenY = groundY - r2 * Math.sin(sunAngle);
+
+            const beamHalfWidth = Math.max(15, Math.min(24, r2 * 0.088));
+            const beamWidth = beamHalfWidth * 2;
+            const sinA = Math.max(0.24, Math.sin(sunAngle));
+
+            const tGround = (groundY - greenY) / (-dy);
+            const hitCenterX = greenX + (-dx) * tGround;
+            const groundHalfSpan = beamHalfWidth / sinA;
+            const groundLeftX = hitCenterX - groundHalfSpan;
+            const groundRightX = hitCenterX + groundHalfSpan;
+            const groundSpan = groundRightX - groundLeftX;
+
+            const rayStartDist = r2 * 0.56;
+            const topCenterX = greenX + dx * rayStartDist;
+            const topCenterY = greenY + dy * rayStartDist;
+
+            // 3. Arc discontinu verd
+            ctx.save();
+            ctx.beginPath();
+            ctx.setLineDash([4, 5]);
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = '#3f6212';
+            ctx.arc(centerX, groundY, r2, Math.PI, 0, false);
+            ctx.stroke();
+            ctx.restore();
+
+            // Etiquetes MIGDIA / SUD, MATÍ / EST, TARDA / OEST
+            ctx.save();
+            ctx.fillStyle = '#1e293b';
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('MIGDIA', centerX, groundY - r2 + 18);
+            ctx.fillText('SUD', centerX, groundY - r2 + 33);
+
+            ctx.fillText('MATÍ', centerX - r2 - 26, groundY - 22);
+            ctx.fillText('EST', centerX - r2 - 26, groundY - 8);
+
+            ctx.fillText('TARDA', centerX + r2 + 28, groundY - 22);
+            ctx.fillText('OEST', centerX + r2 + 28, groundY - 8);
+            ctx.restore();
+
+            // 4. Feix de llum groc pàl·lid amb contorn marró suau
+            ctx.save();
+            ctx.fillStyle = '#fef3c7';
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(topCenterX - perpX * beamHalfWidth, topCenterY - perpY * beamHalfWidth);
+            ctx.lineTo(topCenterX + perpX * beamHalfWidth, topCenterY + perpY * beamHalfWidth);
+            ctx.lineTo(groundRightX, groundY);
+            ctx.lineTo(groundLeftX, groundY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 5. Bloc vermell de calor amb conservació exacta de l'àrea
+            const heatArea = beamWidth * (beamWidth * 1.15);
+            const topBlockLen = heatArea / beamWidth;
+            const bottomBlockHeight = heatArea / groundSpan;
+
+            const p = heatPacket.progress;
+            const easeP = 1 - Math.pow(1 - p, 3);
+
+            ctx.save();
+            ctx.fillStyle = (isHoveringHeat && !heatPacket.dropped) ? '#ef4444' : '#dc2626';
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.lineWidth = 1.2;
+
+            function drawUpperHeatBlock(slideOffset) {
+                const startOffsetAboveGreen = topBlockLen * 1.15;
+                const upperCx = greenX + dx * startOffsetAboveGreen + (-dx) * slideOffset;
+                const upperCy = greenY + dy * startOffsetAboveGreen + (-dy) * slideOffset;
+
+                const p1 = { x: upperCx - perpX * beamHalfWidth, y: upperCy - perpY * beamHalfWidth };
+                const p2 = { x: upperCx + perpX * beamHalfWidth, y: upperCy + perpY * beamHalfWidth };
+                const p3 = { x: p2.x - dx * topBlockLen, y: p2.y - dy * topBlockLen };
+                const p4 = { x: p1.x - dx * topBlockLen, y: p1.y - dy * topBlockLen };
+
+                heatPacket.hitPolygon = [p1, p2, p3, p4];
+
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.lineTo(p3.x, p3.y);
+                ctx.lineTo(p4.x, p4.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            function drawGroundHeatBlock() {
+                const shiftX = (dx / sinA) * bottomBlockHeight;
+                const bLeftBottom = { x: groundLeftX, y: groundY };
+                const bRightBottom = { x: groundRightX, y: groundY };
+                const bRightTop = { x: groundRightX + shiftX, y: groundY - bottomBlockHeight };
+                const bLeftTop = { x: groundLeftX + shiftX, y: groundY - bottomBlockHeight };
+
+                heatPacket.hitPolygon = [bLeftTop, bRightTop, bRightBottom, bLeftBottom];
+
+                ctx.beginPath();
+                ctx.moveTo(bLeftBottom.x, bLeftBottom.y);
+                ctx.lineTo(bRightBottom.x, bRightBottom.y);
+                ctx.lineTo(bRightTop.x, bRightTop.y);
+                ctx.lineTo(bLeftTop.x, bLeftTop.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            if (easeP < 0.999) {
+                const startOffsetAboveGreen = topBlockLen * 1.15;
+                const maxSlide = tGround + startOffsetAboveGreen - topBlockLen * 0.5;
+                drawUpperHeatBlock(easeP * maxSlide);
+            } else {
+                drawGroundHeatBlock();
+            }
+            ctx.restore();
+
+            // 6. Punt verd de "Posició del Sol"
+            ctx.save();
+            const greenRadius = Math.max(10, beamHalfWidth * 0.62);
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = isDraggingSun || isHoveringSun ? 2.8 : 2;
+            ctx.beginPath();
+            ctx.arc(greenX, greenY, greenRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            geo.activeSunX = greenX;
+            geo.activeSunY = greenY;
+            geo.activeSunRadius = greenRadius + 8;
+
+            // 7. Superfície terrestre graduada (regle marró)
+            ctx.save();
+            const marginX = 24;
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(marginX, groundY);
+            ctx.lineTo(w - marginX, groundY);
+            ctx.stroke();
+
+            const unitPx = beamWidth / 7;
+            const totalUnits = Math.floor((w - marginX * 2) / unitPx);
+            const startTickX = centerX - (totalUnits / 2) * unitPx;
+
+            for (let i = 0; i <= totalUnits; i++) {
+                const tx = startTickX + i * unitPx;
+                const isMajor = i % 5 === 0;
+                const tickHalf = isMajor ? 5 : 2.5;
+                ctx.lineWidth = isMajor ? 1.5 : 1;
+                ctx.beginPath();
+                ctx.moveTo(tx, groundY - tickHalf);
+                ctx.lineTo(tx, groundY + tickHalf);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 8. Mesurador inferior de la zona il·luminada
+            ctx.save();
+            const bracketY = groundY + 14;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(groundLeftX, bracketY);
+            ctx.lineTo(groundRightX, bracketY);
+            ctx.moveTo(groundLeftX, bracketY - 4);
+            ctx.lineTo(groundLeftX, bracketY + 4);
+            ctx.moveTo(groundRightX, bracketY - 4);
+            ctx.lineTo(groundRightX, bracketY + 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(simulationState.illuminatedUnits), hitCenterX, bracketY + 16);
+            ctx.restore();
+
+            // 9. Llegenda superior dreta
+            ctx.save();
+            const boxW = 165;
+            const boxH = 74;
+            const boxX = w - boxW - 14;
+            const boxY = 38;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(boxX + 16, boxY + 17, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#334155';
+            ctx.font = '500 11.5px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('Posició del Sol', boxX + 28, boxY + 21);
+
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(boxX + 16, boxY + 38, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#334155';
+            ctx.fillText('Quantitat de calor', boxX + 28, boxY + 42);
+
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(boxX + 10, boxY + 58);
+            ctx.lineTo(boxX + 22, boxY + 58);
+            ctx.stroke();
+            ctx.fillStyle = '#334155';
+            ctx.fillText('Superfície terrestre', boxX + 28, boxY + 62);
+            ctx.restore();
+        }
+
+        function drawScene() {
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            if (w === 0 || h === 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+            const geo = getSceneGeometry();
+
+            if (stageTransition.active) {
+                const p = stageTransition.progress;
+                const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, 1 - ease * 1.15);
+                drawSceneSol1a(geo);
+                ctx.restore();
+
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, ease * 1.15);
+                const scaleFactor = 0.96 + 0.04 * ease;
+                ctx.translate(geo.centerX, geo.groundY * 0.55);
+                ctx.scale(scaleFactor, scaleFactor);
+                ctx.translate(-geo.centerX, -geo.groundY * 0.55);
+                drawSceneSol2(geo);
+                ctx.restore();
+
+                ctx.save();
+                const flashAlpha = Math.sin(p * Math.PI);
+                const maxR = Math.hypot(w, h) * 0.72;
+                const waveR = ease * maxR;
+
+                const glow = ctx.createRadialGradient(
+                    geo.centerX, geo.groundY * 0.52, 8,
+                    geo.centerX, geo.groundY * 0.52, Math.max(30, waveR)
+                );
+                glow.addColorStop(0, `rgba(250, 204, 21, ${0.42 * flashAlpha})`);
+                glow.addColorStop(0.55, `rgba(56, 189, 248, ${0.22 * flashAlpha})`);
+                glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.strokeStyle = `rgba(245, 158, 11, ${0.85 * flashAlpha})`;
+                ctx.lineWidth = 4 * (1 - p * 0.5);
+                ctx.beginPath();
+                ctx.arc(geo.centerX, geo.groundY * 0.52, waveR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                const sweepX = w * ease;
+                const sweepGrad = ctx.createLinearGradient(sweepX - 70, 0, sweepX + 70, 0);
+                sweepGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                sweepGrad.addColorStop(0.5, `rgba(254, 240, 138, ${0.7 * flashAlpha})`);
+                sweepGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = sweepGrad;
+                ctx.fillRect(sweepX - 70, 0, 140, h);
+                ctx.restore();
+            } else if (simulationState.stage.startsWith('Sol1a')) {
+                drawSceneSol1a(geo);
+            } else {
+                drawSceneSol2(geo);
+            }
+        }
+
+        // =========================================================================
+        // 5. EFECTES SONORS I ANIMACIÓ DE TRANSICIÓ I DE CALOR
+        // =========================================================================
+        function playTransitionSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // Do5 - Mi5 - Sol5 - Do6
+                const now = audioCtx.currentTime;
+
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+                    gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.08 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.55);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.6);
+                });
+            } catch (e) {
+                console.debug('AudioContext no disponible per a la transició:', e);
+            }
+        }
+
+        function animateStageTransition(timestamp) {
+            if (!stageTransition.active) return;
+            if (!stageTransition.startTime) stageTransition.startTime = timestamp;
+            const elapsed = timestamp - stageTransition.startTime;
+            stageTransition.progress = Math.min(1, elapsed / stageTransition.duration);
+
+            drawScene();
+
+            if (stageTransition.progress < 1) {
+                requestAnimationFrame(animateStageTransition);
+            } else {
+                stageTransition.active = false;
+                stageTransition.progress = 1;
+                drawScene();
+            }
+        }
+
+        function switchToSimulation2() {
+            if (simulationState.stage.startsWith('Sol2')) return;
+            simulationState.stage = 'Sol2 (Quantitat de calor constant i zona il·luminada)';
+            heatPacket.dropped = false;
+            heatPacket.progress = 0;
+            heatPacket.animating = false;
+
+            stageTransition.active = true;
+            stageTransition.progress = 0;
+            stageTransition.startTime = 0;
+            playTransitionSound();
+            requestAnimationFrame(animateStageTransition);
+        }
+
+        function triggerHeatDrop() {
+            if (heatPacket.animating || heatPacket.dropped) return;
+            heatPacket.animating = true;
+            const startTime = performance.now();
+            const duration = 680;
+
+            function step(now) {
+                const elapsed = now - startTime;
+                heatPacket.progress = Math.min(1, elapsed / duration);
+                drawScene();
+
+                if (heatPacket.progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    heatPacket.animating = false;
+                    heatPacket.dropped = true;
+                    updateSimulationMetrics();
+                    drawScene();
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        // =========================================================================
+        // 6. INTERACCIÓ AMB EL CANVAS (ARROSSEGAMENT DEL SOL I CLIC A LA CALOR)
+        // =========================================================================
+        function isPointInPolygon(px, py, poly) {
+            if (!poly || poly.length < 3) return false;
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, yi = poly[i].y;
+                const xj = poly[j].x, yj = poly[j].y;
+                const intersect = ((yi > py) !== (yj > py)) &&
+                    (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.00001) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function getPointerPos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function isPointerOnHeat(px, py) {
+            if (!simulationState.stage.startsWith('Sol2')) return false;
+            if (!heatPacket.hitPolygon) return false;
+            if (isPointInPolygon(px, py, heatPacket.hitPolygon)) return true;
+            for (const pt of heatPacket.hitPolygon) {
+                if (Math.hypot(px - pt.x, py - pt.y) <= 14) return true;
+            }
+            return false;
+        }
+
+        function isPointerOnSun(px, py) {
+            const geo = getSceneGeometry();
+            if (simulationState.stage.startsWith('Sol1a')) {
+                return Math.hypot(px - geo.sunX, py - geo.sunY) <= geo.sunRadius + 18;
+            } else {
+                const maxArcR = Math.min(geo.w * 0.41, geo.groundY - 46);
+                const r2 = Math.max(85, maxArcR);
+                const gx = geo.centerX + r2 * Math.cos(sunAngle);
+                const gy = geo.groundY - r2 * Math.sin(sunAngle);
+                return Math.hypot(px - gx, py - gy) <= 16;
+            }
+        }
+
+        function updateSunAngleFromPointer(px, py) {
+            const geo = getSceneGeometry();
+            const dx = px - geo.centerX;
+            const dy = geo.groundY - py;
+            let angle = Math.atan2(dy, dx);
+
+            const minAngle = (15 * Math.PI) / 180;
+            const maxAngle = (165 * Math.PI) / 180;
+            if (angle < 0) {
+                angle = dx < 0 ? maxAngle : minAngle;
+            }
+            sunAngle = Math.max(minAngle, Math.min(maxAngle, angle));
+            simulationState.userHasMovedSun = true;
+
+            // Quan es mou el Sol a la segona simulació, la calor torna a dalt del raig
+            if (simulationState.stage.startsWith('Sol2') && (heatPacket.dropped || heatPacket.progress > 0)) {
+                heatPacket.dropped = false;
+                heatPacket.animating = false;
+                heatPacket.progress = 0;
+            }
+
+            updateSimulationMetrics();
+            drawScene();
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const pos = getPointerPos(e);
+            if (simulationState.stage.startsWith('Sol2') && !heatPacket.dropped && isPointerOnHeat(pos.x, pos.y)) {
+                triggerHeatDrop();
+                return;
+            }
+            if (isPointerOnSun(pos.x, pos.y)) {
+                isDraggingSun = true;
+            } else {
+                isDraggingSun = true;
+                updateSunAngleFromPointer(pos.x, pos.y);
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const pos = getPointerPos(e);
+            if (isDraggingSun) {
+                updateSunAngleFromPointer(pos.x, pos.y);
+            } else {
+                const overHeat = simulationState.stage.startsWith('Sol2') && !heatPacket.dropped && isPointerOnHeat(pos.x, pos.y);
+                const overSun = isPointerOnSun(pos.x, pos.y);
+                isHoveringHeat = overHeat;
+                isHoveringSun = overSun;
+
+                if (overHeat) {
+                    canvas.style.cursor = 'pointer';
+                } else if (overSun) {
+                    canvas.style.cursor = 'grab';
+                } else {
+                    canvas.style.cursor = 'default';
+                }
+                drawScene();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDraggingSun = false;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                const pos = getPointerPos(e);
+                if (simulationState.stage.startsWith('Sol2') && !heatPacket.dropped && isPointerOnHeat(pos.x, pos.y)) {
+                    triggerHeatDrop();
+                    e.preventDefault();
+                    return;
+                }
+                isDraggingSun = true;
+                updateSunAngleFromPointer(pos.x, pos.y);
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDraggingSun && e.touches.length > 0) {
+                const pos = getPointerPos(e);
+                updateSunAngleFromPointer(pos.x, pos.y);
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            isDraggingSun = false;
+        });
+
+        // =========================================================================
+        // 7. SÍNTESI DE VEU (ALTAVEU) I RECONEIXEMENT DE VEU (MICRÒFON)
+        // =========================================================================
+        let availableVoices = [];
+
+        function loadVoices() {
+            if ('speechSynthesis' in window) {
+                availableVoices = window.speechSynthesis.getVoices();
+            }
+        }
+        if ('speechSynthesis' in window) {
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function speakTutorText(text, btnElement) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+
+            const cleanText = text.replace(/\n+/g, ' ');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'ca-ES';
+
+            // Veu fixa de dona greu
+            const caVoices = availableVoices.filter(v => v.lang.toLowerCase().startsWith('ca'));
+            const esVoices = availableVoices.filter(v => v.lang.toLowerCase().startsWith('es'));
+            const pool = caVoices.length > 0 ? caVoices : (esVoices.length > 0 ? esVoices : availableVoices);
+
+            const femaleVoice = pool.find(v => /monica|paulina|helena|laura|maria|lucia|fem|woman|female/i.test(v.name));
+            if (femaleVoice) utterance.voice = femaleVoice;
+            else if (pool.length > 0) utterance.voice = pool[0];
+
+            utterance.pitch = 0.82;
+            utterance.rate = 0.96;
+
+            if (btnElement) btnElement.classList.add('text-blue-600', 'bg-blue-50');
+            utterance.onend = () => {
+                if (btnElement) btnElement.classList.remove('text-blue-600', 'bg-blue-50');
+            };
+            utterance.onerror = () => {
+                if (btnElement) btnElement.classList.remove('text-blue-600', 'bg-blue-50');
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        const micBtn = document.getElementById('mic-btn');
+        const voiceStatus = document.getElementById('voice-status');
+        const chatInput = document.getElementById('chat-input');
+        let recognition = null;
+        let isRecording = false;
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ca-ES';
+            recognition.interimResults = true;
+            recognition.continuous = false;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                micBtn.classList.add('mic-recording');
+                voiceStatus.classList.remove('hidden');
+            };
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                chatInput.value = transcript;
+                chatInput.focus();
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                micBtn.classList.remove('mic-recording');
+                voiceStatus.classList.add('hidden');
+                chatInput.focus();
+            };
+
+            recognition.onerror = () => {
+                isRecording = false;
+                micBtn.classList.remove('mic-recording');
+                voiceStatus.classList.add('hidden');
+                chatInput.focus();
+            };
+        }
+
+        micBtn.addEventListener('click', () => {
+            chatInput.focus();
+            if (!recognition) {
+                appendMessage('tutor', "El teu navegador no admet reconeixement de veu directe. Pots escriure la resposta amb el teclat.");
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch (err) {
+                    console.debug('Micròfon ja actiu:', err);
+                }
+            }
+        });
+
+        // =========================================================================
+        // 8. GESTIÓ DE MISSATGES DEL XAT I CURSOR SEMPRE ACTIU
+        // =========================================================================
+        const chatMessagesEl = document.getElementById('chat-messages');
+
+        function renderFormattedText(container, rawText) {
+            container.innerHTML = '';
+            const parts = String(rawText).split(/(\*[^*]+\*)/g);
+            parts.forEach((part) => {
+                if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                    const em = document.createElement('em');
+                    em.className = 'italic font-medium text-slate-900';
+                    em.textContent = part.slice(1, -1);
+                    container.appendChild(em);
+                } else if (part) {
+                    container.appendChild(document.createTextNode(part));
+                }
+            });
+        }
+
+        function appendMessage(sender, text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = sender === 'tutor' ? 'flex flex-col items-start' : 'flex flex-col items-end';
+            wrapper.dataset.sender = sender;
+            wrapper.dataset.timestamp = new Date().toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
+            wrapper.dataset.rawText = text;
+
+            const bubble = document.createElement('div');
+            if (sender === 'tutor') {
+                bubble.className = 'max-w-[92%] rounded-2xl rounded-tl-sm bg-slate-100 border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 shadow-xs flex items-start gap-2.5';
+
+                const textDiv = document.createElement('div');
+                textDiv.className = 'chat-msg-text flex-1 whitespace-pre-line leading-relaxed';
+                renderFormattedText(textDiv, text);
+
+                const speakerBtn = document.createElement('button');
+                speakerBtn.type = 'button';
+                speakerBtn.title = 'Escolta el missatge del tutor';
+                speakerBtn.ariaLabel = 'Escolta el missatge del tutor';
+                speakerBtn.className = 'p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-white transition flex-shrink-0 mt-0.5 focus:outline-none';
+                speakerBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                    </svg>
+                `;
+                speakerBtn.addEventListener('click', () => {
+                    speakTutorText(text.replace(/\*/g, ''), speakerBtn);
+                    chatInput.focus();
+                });
+
+                bubble.appendChild(textDiv);
+                bubble.appendChild(speakerBtn);
+            } else {
+                bubble.className = 'max-w-[88%] rounded-2xl rounded-tr-sm bg-blue-600 px-3.5 py-2.5 text-sm text-white shadow-xs leading-relaxed';
+                const textDiv = document.createElement('div');
+                textDiv.className = 'chat-msg-text whitespace-pre-line';
+                textDiv.textContent = text;
+                bubble.appendChild(textDiv);
+            }
+
+            wrapper.appendChild(bubble);
+            chatMessagesEl.appendChild(wrapper);
+            chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+            chatInput.focus();
+        }
+
+        function showTypingIndicator() {
+            const id = 'typing-indicator';
+            if (document.getElementById(id)) return;
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = 'flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-slate-100 border border-slate-200 w-fit';
+            div.innerHTML = `
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.15s"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.3s"></span>
+            `;
+            chatMessagesEl.appendChild(div);
+            chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (e.target.id !== 'solar-canvas' && !e.target.closest('button')) {
+                chatInput.focus();
+            }
+        });
+
+        // =========================================================================
+        // 9. MOTOR DEL TUTOR SOCRÀTIC (CONNEXIÓ DIRECTA AMB GEMINI AI)
+        // =========================================================================
+        function updateAIStatusIndicator(status, detail) {
+            const dot = document.getElementById('ai-status-dot');
+            const text = document.getElementById('ai-status-text');
+            const badge = document.getElementById('ai-status-badge');
+            if (!dot || !text) return;
+
+            if (status === 'connected') {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = 'Connectat a Gemini AI';
+                text.className = 'text-emerald-700 font-medium';
+                if (badge) badge.title = detail || 'Connexió activa amb gemini-3-flash-preview';
+            } else if (status === 'checking') {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                text.textContent = 'Connectant amb IA...';
+                text.className = 'text-amber-700 font-medium';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                text.textContent = 'Sense connexió amb IA';
+                text.className = 'text-red-600 font-medium';
+                if (badge) badge.title = detail || 'No s’ha pogut connectar amb l’API de Gemini';
+            }
+        }
+
+        async function checkGeminiConnection() {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: 'Respon només OK' }] }]
+                    })
+                });
+                if (response.ok) {
+                    updateAIStatusIndicator('connected', 'Connectat correctament a Gemini AI');
+                } else {
+                    updateAIStatusIndicator('error', `Error HTTP ${response.status}`);
+                }
+            } catch (err) {
+                updateAIStatusIndicator('error', err.message || 'Error de xarxa');
+            }
+        }
+
+        async function generateSocraticReply(studentText) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `Ets un tutor socràtic de ciències (perfil dona greu) que dialoga en català amb un alumne adolescent.
+REGLES ESTRICTES:
+1. Les teves respostes han de ser molt curtes: MÀXIM 3 LÍNIES.
+2. NO donis mai la solució final de P3 ni el concepte tancat; guia sempre amb preguntes de conflicte cognitiu.
+3. NO esmentis mai "segona simulació", "Sol2" ni canvis de pantalla al text del xat.
+4. Estat actual de l'avaluació: ${evaluationState.currentStep}.
+
+   - Si estem a P1 (Pregunta: "Descriu amb una frase senzilla què observes."):
+     * Criteri d'avaluació: La frase ha d'expressar EXPLÍCITAMENT la relació entre l'alçada del sol i la zona que il·lumina (per ex. com més alt el sol, menys zona il·lumina, o la inversa).
+     * Si l'avaluació és POSITIVA: respon ÚNICAMENT amb l'etiqueta [P1_OK] seguida exactament d'aquestes dues parts separades per una línia en blanc:
+${P1_SUCCESS_REPLY}
+
+${P2_QUESTION_TEXT}
+     * Si l'avaluació és NEGATIVA (intent fallit actual: ${evaluationState.p1FailedAttempts + 1}):
+       - Si és el 1r intent fallit: genera una frase curta indicant que la resposta és incompleta, que no s'entén, que hi ha alguna contradicció en el text o una confusió.
+       - Si és el 2n intent fallit o superior: digues-li breument que continuï jugant amb el raig de sol.
+
+   - Si estem a P2 (Pregunta: "${P2_QUESTION_TEXT}"):
+     * Criteri d'avaluació de P2: Amb un "sí" (encara que sigui breu o sol) n'hi ha prou per aprovar P2. Si respon "no" o no respon afirmativament, l'avaluació és NEGATIVA.
+     * Si l'avaluació és POSITIVA: respon ÚNICAMENT amb l'etiqueta [P2_OK] seguida exactament d'aquestes dues parts separades per una línia en blanc:
+${P2_SUCCESS_REPLY}
+
+${P3_QUESTION_TEXT}
+     * Si l'avaluació és NEGATIVA: NO posis [P2_OK]. Insisteix breument (màx. 3 línies) perquè descarregui la franja vermella de calor en diversos moments del dia i observi si la calor que transporta el raig és sempre la mateixa.
+
+   - Si estem a P3 (Pregunta: "${P3_QUESTION_TEXT}"):
+     * Criteris d'avaluació OBLIGATORIS per validar P3:
+       1) Estructura lògica deductiva: un sil·logisme causal construït a partir de les dues premisses definides en cursiva:
+          - Premissa 1: *al migdia el sol il·lumina menys superfície que al matí o a la tarda.*
+          - Premissa 2: *Els raigs de sol, sigui l’hora que sigui, transporten la mateixa quantitat de calor.*
+       2) Ús del vocabulari introduït al xat (raig de sol, quantitat de calor, superfície / zona il·luminada, migdia, matí, tarda, concentrar-se / repartir-se).
+       3) Presència explícita d'un nexe lògic causal/consecutiu abans de la conclusió (com ara: "per tant", "aleshores", "per això", "en conseqüència", "així doncs").
+       4) Absència de contradiccions, confusions, elusions (evitar respondre la pregunta) o el·lipsis (ometre una de les dues premisses donant-la per suposada).
+     * Si compleix TOTS els criteris de P3: comença la resposta amb [P3_OK] i felicita breument l'alumne destacant com ha enllaçat les dues idees amb un raonament deductiu.
+     * Si falta qualsevol criteri (el·lipsi d'una premissa, manca de nexe lògic, elusió, confusió o contradicció): NO posis [P3_OK]. Diagnostica mentalment quin error comet i formula UNA sola pregunta específica (màx. 3 línies) per crear conflicte cognitiu i ajudar-lo a completar el sil·logisme.
+
+   - Si evaluationState.p3Passed ja és true: confirma breument (màx. 2 línies) que l'explicació deductiva ja és completa i correcta.
+
+ESTAT ACTUAL DE L'EXPERIMENT A LA PANTALLA:
+- Angle d'elevació del Sol: ${simulationState.angleDeg}° (${simulationState.timeLabel}).
+- Amplada de la zona il·luminada: ${simulationState.illuminatedUnits} unitats.
+- L'alumne ha mogut el Sol: ${simulationState.userHasMovedSun ? 'Sí' : 'Encara no'}.`;
+
+            const contents = [];
+            contents.push({
+                role: 'user',
+                parts: [{ text: `Context inicial del tutor: "${P1_INITIAL_TEXT}"` }]
+            });
+            contents.push({
+                role: 'model',
+                parts: [{ text: P1_INITIAL_TEXT }]
+            });
+
+            const recentHistory = conversationHistory.slice(-12);
+            for (const msg of recentHistory) {
+                const role = msg.role === 'user' ? 'user' : 'model';
+                if (contents[contents.length - 1].role === role) {
+                    contents[contents.length - 1].parts[0].text += '\n' + msg.text;
+                } else {
+                    contents.push({ role, parts: [{ text: msg.text }] });
+                }
+            }
+
+            if (contents[contents.length - 1].role !== 'user') {
+                contents.push({ role: 'user', parts: [{ text: studentText }] });
+            }
+
+            const payload = {
+                contents,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            const delays = [800, 1600, 3200];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (attempt < delays.length) {
+                            await new Promise(r => setTimeout(r, delays[attempt]));
+                            continue;
+                        }
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    let reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                    if (!reply) throw new Error('Resposta buida');
+
+                    updateAIStatusIndicator('connected', 'Connectat a Gemini AI');
+
+                    if (reply.includes('[P1_OK]')) {
+                        reply = reply.replace(/\[P1_OK\]/g, '').trim();
+                        if (evaluationState.currentStep === 'P1') {
+                            evaluationState.p1Passed = true;
+                            evaluationState.currentStep = 'P2';
+                            switchToSimulation2();
+                        }
+                    } else if (reply.includes('[P2_OK]')) {
+                        reply = reply.replace(/\[P2_OK\]/g, '').trim();
+                        if (evaluationState.currentStep === 'P2') {
+                            evaluationState.p2Passed = true;
+                            evaluationState.currentStep = 'P3';
+                        }
+                    } else if (reply.includes('[P3_OK]')) {
+                        reply = reply.replace(/\[P3_OK\]/g, '').trim();
+                        if (evaluationState.currentStep === 'P3') {
+                            evaluationState.p3Passed = true;
+                            evaluationState.currentStep = 'DONE';
+                        }
+                    } else if (evaluationState.currentStep === 'P1') {
+                        evaluationState.p1FailedAttempts += 1;
+                    }
+
+                    return reply;
+                } catch (err) {
+                    if (attempt === delays.length) {
+                        updateAIStatusIndicator('error', err.message || 'Error de connexió');
+                        return localSocraticFallback(studentText);
+                    }
+                }
+            }
+            return localSocraticFallback(studentText);
+        }
+
+        function localSocraticFallback(studentText) {
+            const norm = studentText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+            if (evaluationState.currentStep === 'P1') {
+                const mentionsHigh = /(alt|amunt|puja|migdia|dalt|vertical)/.test(norm);
+                const mentionsLow = /(baix|avall|baixa|mati|tarda|inclinat|horitzont)/.test(norm);
+                const mentionsSmall = /(petit|petita|estreta|estret|menys|curt|curta|concentr|redu)/.test(norm);
+                const mentionsLarge = /(gran|ample|ampla|mes|llarg|llarga|extens|escamp)/.test(norm);
+
+                const validInverse = (mentionsHigh && mentionsSmall) || (mentionsLow && mentionsLarge);
+
+                if (validInverse) {
+                    evaluationState.p1Passed = true;
+                    evaluationState.currentStep = 'P2';
+                    switchToSimulation2();
+                    return `${P1_SUCCESS_REPLY}\n\n${P2_QUESTION_TEXT}`;
+                } else {
+                    evaluationState.p1FailedAttempts += 1;
+                    if (evaluationState.p1FailedAttempts === 1) {
+                        return "La resposta és incompleta o no s'acaba d'entendre. Quina relació observes entre l'alçada del Sol i la mida de la zona que il·lumina?";
+                    } else {
+                        return "Continua jugant amb el raig de sol per observar millor com canvia la zona il·luminada.";
+                    }
+                }
+            }
+
+            if (evaluationState.currentStep === 'P2') {
+                const hasYes = /\bsi\b/.test(norm) && !/\bno\b/.test(norm.slice(0, 12));
+                if (hasYes) {
+                    evaluationState.p2Passed = true;
+                    evaluationState.currentStep = 'P3';
+                    return `${P2_SUCCESS_REPLY}\n\n${P3_QUESTION_TEXT}`;
+                }
+                return "Descarrega la franja vermella de calor en diversos moments del dia i observa-la. Sigui l'hora que sigui, la calor que transporta un raig de llum sempre és la mateixa?";
+            }
+
+            if (evaluationState.currentStep === 'P3') {
+                const hasPremise1 = /(superficie|zona|espai|tros)/.test(norm) && /(menys|petit|petita|estreta|gran|ampla)/.test(norm);
+                const hasPremise2 = /(mateixa|igual|constant)/.test(norm) && /(calor)/.test(norm);
+                const hasConnector = /(per tant|aleshores|per aixo|en consequencia|aixi doncs|doncs)/.test(norm);
+                const hasConclusion = /(migdia)/.test(norm) && /(mes calor|escalfa mes|concentr)/.test(norm);
+
+                if (!hasPremise2) {
+                    return "Dones per suposada la quantitat de calor que porta el raig! Si no indiques com és la calor que transporta el raig a cada hora, com pots assegurar que al migdia escalfa més?";
+                }
+                if (!hasPremise1) {
+                    return "I què passa amb la superfície que il·lumina el Sol al migdia respecte al matí o la tarda? Sense aquesta comparació, l'explicació queda incompleta.";
+                }
+                if (!hasConnector) {
+                    return "Tens les dues idees clau, però et falta enllaçar-les com una deducció lògica. Pots reescriure-ho utilitzant un connector com «per tant», «aleshores» o «per això» abans de la conclusió?";
+                }
+                if (!hasConclusion) {
+                    return "Molt bé amb les dues idees i el connector, però quina és exactament la conclusió sobre per què al migdia fa més calor?";
+                }
+
+                evaluationState.p3Passed = true;
+                evaluationState.currentStep = 'DONE';
+                return "Molt ben raonat! Has construït una explicació deductiva completa enllaçant la mateixa quantitat de calor del raig amb la menor superfície il·luminada al migdia.";
+            }
+
+            return "Molt bona feina! Ja has completat l'explicació deductiva sobre per què al migdia fa més calor.";
+        }
+
+        // =========================================================================
+        // 10. ENVIAMENT AMB ENTER I INICIALITZACIÓ
+        // =========================================================================
+        async function handleStudentSubmit() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            chatInput.value = '';
+            chatInput.focus();
+
+            conversationHistory.push({ role: 'user', text });
+            appendMessage('user', text);
+
+            showTypingIndicator();
+            const reply = await generateSocraticReply(text);
+            removeTypingIndicator();
+
+            conversationHistory.push({ role: 'tutor', text: reply });
+            appendMessage('tutor', reply);
+        }
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleStudentSubmit();
+            }
+        });
+
+        // =========================================================================
+        // 11. EXPORTACIÓ DE L'HISTORIAL DEL XAT EN FORMAT WORD (.DOC) EN SORTIR
+        // =========================================================================
+        let chatExportedOnExit = false;
+
+        function escapeHtmlForWord(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatTextWithItalicsForWord(str) {
+            const escaped = escapeHtmlForWord(str);
+            return escaped
+                .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function getFullChatTranscript() {
+            const domEntries = [];
+            if (chatMessagesEl) {
+                const wrappers = chatMessagesEl.querySelectorAll('[data-sender]');
+                wrappers.forEach((w) => {
+                    const role = w.dataset.sender;
+                    const time = w.dataset.timestamp || '';
+                    const text = w.dataset.rawText || (w.querySelector('.chat-msg-text')?.textContent.trim() || '');
+                    if (text) {
+                        domEntries.push({ role, text, time });
+                    }
+                });
+            }
+
+            if (conversationHistory.length >= domEntries.length) {
+                return conversationHistory.map((item, idx) => ({
+                    role: item.role,
+                    text: item.text,
+                    time: domEntries[idx]?.time || ''
+                }));
+            }
+            return domEntries;
+        }
+
+        function downloadChatAsWord(isExiting = false) {
+            const fullTranscript = getFullChatTranscript();
+            if (!fullTranscript || fullTranscript.length === 0) return;
+            if (isExiting && chatExportedOnExit) return;
+            if (isExiting) chatExportedOnExit = true;
+
+            const dateStr = new Date().toLocaleString('ca-ES');
+            const totalTutor = fullTranscript.filter(m => m.role === 'tutor').length;
+            const totalUser = fullTranscript.filter(m => m.role === 'user').length;
+
+            const messagesHtml = fullTranscript.map((msg, index) => {
+                const isTutor = msg.role === 'tutor';
+                const speaker = isTutor ? 'Tutor socràtic' : 'Alumne';
+                const timeBadge = msg.time ? ` (${escapeHtmlForWord(msg.time)})` : '';
+                const bgColor = isTutor ? '#f1f5f9' : '#eff6ff';
+                const borderColor = isTutor ? '#94a3b8' : '#2563eb';
+                const formattedText = formatTextWithItalicsForWord(msg.text);
+
+                return `
+                    <div style="margin-bottom: 12pt; padding: 10pt 12pt; background-color: ${bgColor}; border-left: 3pt solid ${borderColor};">
+                        <p style="margin: 0 0 4pt 0; font-weight: bold; color: ${isTutor ? '#334155' : '#1d4ed8'}; font-size: 10.5pt;">
+                            #${index + 1} · ${speaker}${timeBadge}
+                        </p>
+                        <p style="margin: 0; color: #0f172a; font-size: 11pt; line-height: 1.45;">${formattedText}</p>
+                    </div>
+                `;
+            }).join('');
+
+            const wordHtml = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word"
+                      xmlns="http://www.w3.org/TR/REC-html40">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Historial complet del Xat - Tutor Socràtic</title>
+                </head>
+                <body style="font-family: Calibri, Arial, sans-serif; color: #1e293b;">
+                    <h1 style="font-size: 16pt; color: #1e3a8a; border-bottom: 1pt solid #cbd5e1; padding-bottom: 6pt;">
+                        Historial complet del Xat — Inclinació dels Raigs Solars
+                    </h1>
+                    <p style="font-size: 10pt; color: #64748b; margin-bottom: 16pt;">
+                        Data d'exportació: ${escapeHtmlForWord(dateStr)} · Total d'intervencions: ${fullTranscript.length} (${totalTutor} del tutor, ${totalUser} de l'alumne)
+                    </p>
+                    ${messagesHtml}
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `xat-tutor-socratic-complet-${new Date().toISOString().slice(0, 10)}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        window.addEventListener('beforeunload', () => {
+            downloadChatAsWord(true);
+        });
+
+        window.addEventListener('pagehide', () => {
+            downloadChatAsWord(true);
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Gestió de la portada inicial i botó Play
+        const coverScreen = document.getElementById('cover-screen');
+        const coverPlayBtn = document.getElementById('cover-play-btn');
+
+        function startActivityFromCover() {
+            if (!coverScreen || coverScreen.dataset.started === 'true') return;
+            coverScreen.dataset.started = 'true';
+            playTransitionSound();
+            coverScreen.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                coverScreen.style.display = 'none';
+                resizeCanvas();
+                chatInput.focus();
+            }, 650);
+        }
+
+        if (coverPlayBtn) {
+            coverPlayBtn.addEventListener('click', startActivityFromCover);
+        }
+
+        window.onload = function () {
+            updateSimulationMetrics();
+            resizeCanvas();
+
+            conversationHistory.push({ role: 'tutor', text: P1_INITIAL_TEXT });
+            appendMessage('tutor', P1_INITIAL_TEXT);
+
+            checkGeminiConnection();
+        };
+    </script>
+</body>
+</html>
